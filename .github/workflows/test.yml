@@ -1,0 +1,14 @@
+name: test
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: connections
+        run: python3 check.py
+      - name: one scan, nothing is pushed
+        run: PAPER_START=100 python3 f_scan.py
