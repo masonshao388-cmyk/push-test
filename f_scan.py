@@ -7,8 +7,10 @@
 
 用法:  python f_scan.py       扫描一次(每次自己回放最近几天, 漏跑几个小时也不影响)
 下单量: 设置 F_ACCOUNT(本金 U) 和 F_RISK(每笔打到止损愿意亏本金的百分之几), 每条信号会算出仓位、杠杆上限和保证金。
-推送:   双击 D:\\results\\设置Tele推送.cmd 接上你自己的机器人。推急涨版、方案B、超过B 的进场(入场、止损、止盈、金额)和平仓。
-        F_PUSH=1 另外推原版 F 主力时段的新信号(F_PUSH_ALL=1 全部时段), PUSH_B=0 不推方案B和超过B。
+推送:   2027 年起默认一条都不推。原版F、工作日F、急涨版、方案B、超过B 照常扫描、照常记录, 想收哪个就写进 PUSH_ALSO, 用逗号隔开,
+        例如 PUSH_ALSO=急涨版,工作日F(方案B 和超过B 写一个就一起推)。原版F 只推主力时段, 再加 F_PUSH_ALL=1 推全部时段。
+        以前的 F_PUSH、PUSH_F、PUSH_B 不再起作用, 因为旧的设置文件里可能写着 PUSH_B=1。
+        接机器人: 双击 D:\\results\\设置Tele推送.cmd。
 金额:   按模拟账户算, 押 10% 和押 15% 各一个: 从 PAPER_START 开始, 每单押当时余额的 10%(15%), 从高点跌过一半就补一份 PAPER_START,
         每年 1 月 1 日重新开始。方案B 和 超过B 在 scan_plans.py 里, 记录在 组合_记录.csv。
 设置方法: 填同目录的 f_scan_config.txt(定时任务也会读), 或用环境变量。每次运行的输出记在 f_scan.log。
@@ -140,9 +142,11 @@ def emit(text):
 TG = 'https://api.telegram.org/bot%s/sendMessage'
 
 
-def push(text):
+def push(text, *names):
     """Send to the user's own Telegram chat, long texts in several messages. A failure is only noted in the log, without the address
-    (it holds the bot token)."""
+    (it holds the bot token). names: whose signals these are; they go out only if PUSH_ALSO has one of the names."""
+    if names and not set(names) & set(os.environ.get('PUSH_ALSO', '').replace('，', ',').replace(' ', '').split(',')):
+        return False
     token, chat = os.environ.get('TELEGRAM_TOKEN'), os.environ.get('TELEGRAM_CHAT')
     if not (token and chat):
         return False
@@ -340,8 +344,8 @@ def main():
         emit('观察中的新规律(只记录, 不建议下):')
         for rule, s in watch:
             emit('   %s %s' % (rule['name'], describe(s, rule['hold'])))
-    if lines and os.environ.get('F_PUSH') != '0' and (main_new or os.environ.get('F_PUSH_ALL') == '1'):
-        push(text)
+    if lines and (main_new or os.environ.get('F_PUSH_ALL') == '1'):
+        push(text, '原版F')
     return book, btc24, onboard, now, {sym: bars for sym, (bars, _) in days20.items()}
 
 
@@ -550,7 +554,7 @@ def fast_tell(picked, rows, book, now, this_hour):
         texts.append('模拟余额\n' + '\n'.join(lines))
     texts += [fast_entry(s, {k: books[k][1][key] for k in SHARES}, (now - this_hour) // 60_000) for key, s in fresh if key in books[10][1]]
     if texts:
-        push('\n\n'.join(texts))
+        push('\n\n'.join(texts), '急涨版')
 
 
 def fast_main(book, btc24, onboard, now):
@@ -599,14 +603,13 @@ if __name__ == '__main__':
         # keep the error readable, without the request address (it could contain the bot token)
         emit('%s 运行出错: %s: %s' % (datetime.now().strftime('%m-%d %H:%M'), type(e).__name__, getattr(e, 'reason', '') or getattr(e, 'code', '')))
         sys.exit(1)
-    if os.environ.get('PUSH_F') != '0':
-        try:  # weekday F gets its own message; the original F has already finished and written its lines
-            sys.path.insert(0, HERE)
-            import f_weekday
-            f_weekday.run(SimpleNamespace(**globals()), market[0], market[3])
-            MARKS['工作日F'] = time.time()
-        except Exception as e:
-            emit('工作日F推送出错(原版F不受影响): %s: %s' % (type(e).__name__, e))
+    try:  # weekday F gets its own message; the original F has already finished and written its lines
+        sys.path.insert(0, HERE)
+        import f_weekday
+        f_weekday.run(SimpleNamespace(**globals()), market[0], market[3])
+        MARKS['工作日F'] = time.time()
+    except Exception as e:
+        emit('工作日F出错(原版F不受影响): %s: %s' % (type(e).__name__, e))
     try:
         fast_main(*market[:4])
         MARKS['急涨版'] = time.time()

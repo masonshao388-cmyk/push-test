@@ -1,4 +1,5 @@
-"""方案B 和 超过B: 模拟扫描, 不下单。f_scan.py 每小时在原版 F 和急涨版之后调用 run(), 出错不影响前面两个。
+"""方案B 和 超过B: 模拟扫描, 不下单。默认不推送, 只记录; PUSH_ALSO 里有 方案B 或 超过B 才推, 写一个就两个一起推。
+f_scan.py 每小时在原版 F 和急涨版之后调用 run(), 出错不影响前面两个。
 规则和战绩表里的一样(照着 2026 年的答案拼的, 2023 和 2025 年都亏)。时间窗口按北京时间写, 推送和记录用越南时间。
 每个组合两个模拟账户: 押 10% 和押 15%。方案B 最多同时 8 单(押15%是6单), 超过B 最多 10 单(押15%是6单)、每单仓位最多 10 万U。
 记录: 组合_记录.csv; 程序自己的记忆在 组合_状态.json, 不要改。
@@ -277,5 +278,5 @@ def run(core, book, now):
             lines += merged(moved, lambda plans, text, alone: '%s 押%d%%：%s' % (' + '.join(plans), pct, text))
         texts.append('模拟余额\n' + '\n'.join(lines))
     texts += [entry_text(core, p, books) for p in fresh]
-    if texts and os.environ.get('PUSH_B') != '0':
-        core.push('\n\n'.join(texts))
+    if texts:
+        core.push('\n\n'.join(texts), '方案B', '超过B')
