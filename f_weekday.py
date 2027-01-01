@@ -1,4 +1,5 @@
-"""工作日 F: 把原版 F 主力时段(越南时间周一到周五 7、8、9、10 点)的单单独推送。只推送, 不下单, 不改原版 F 的规则和记录。
+"""工作日 F: 原版 F 主力时段(越南时间周一到周五 7、8、9、10 点)的单。默认不推送, 只把模拟余额写进 f_scan.log; PUSH_ALSO 里有 工作日F 才推。
+不下单, 不改原版 F 的规则和记录。
 f_scan.py 在原版 F 跑完之后马上调用 run(); 出错不影响别的。金额按 F 自己的模拟账户算: 押 10% 和押 15% 各一个(规则和急涨版的账户一样)。
 """
 HOUR = 3600_000
@@ -72,8 +73,8 @@ def run(core, book, now):
             lines.append('工作日F 押%d%%：%s → %s%s' % (k, core.usd(was[0]), core.usd(books[k][0]), '（跌过一半，补了仓）' if books[k][2] > was[2] else ''))
         texts.append('模拟余额\n' + '\n'.join(lines))
     texts += [entry_text(core, s, books, (now - this_hour) // 60_000) for s in fresh]
-    core.emit('工作日F(推送) | 挂着 %d 单 | 这一小时新信号 %d 个, 平仓 %d 个 | 模拟余额 %s' % (
+    core.emit('工作日F(模拟) | 挂着 %d 单 | 这一小时新信号 %d 个, 平仓 %d 个 | 模拟余额 %s' % (
         sum(s['end'] is None and now < s['until'] for s in mine), len(fresh), len(ended), '，'.join('押%d%% %s' % (k, core.usd(books[k][0])) for k in core.SHARES)))
     if texts:
-        core.push('\n\n'.join(texts))
+        core.push('\n\n'.join(texts), '工作日F')
     return texts
